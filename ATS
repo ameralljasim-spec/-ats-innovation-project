@@ -1,0 +1,1075 @@
+import React, { useState, useMemo } from "react";
+import {
+  LineChart, Line, AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell,
+  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
+} from "recharts";
+import {
+  Activity, Heart, Users, Bell, Search, Settings as SettingsIcon, LogOut,
+  LayoutDashboard, Stethoscope, ClipboardList, BrainCircuit, UserCircle2,
+  Menu, X, ChevronRight, Plus, Filter, MoreVertical, CheckCircle2, Circle,
+  AlertTriangle, TrendingUp, TrendingDown, Mail, Lock, Eye, ShieldCheck,
+  Calendar, Phone, MapPin, FileText, Thermometer, Wind, Droplets, Gauge,
+  ArrowUpRight, ArrowDownRight, Sparkles, Clock,
+} from "lucide-react";
+
+/* ============================================================
+   ATS INNOVATION PROJECT — Digital Health Platform
+   Design tokens
+   --ink:      #0B2545  (deep clinical navy — headings, primary text)
+   --primary:  #1768AC  (medical blue — primary actions)
+   --teal:     #14B8A6  (vital teal — positive signals, accents)
+   --slate:    #64748B  (neutral text)
+   --bg:       #F4F7FA  (soft clinical gray-white background)
+   --line:     #E3E9F0  (hairline borders)
+   --danger:   #E2574C
+   --amber:    #E8A33D
+   Typography: "Plus Jakarta Sans" (display/headings) + "Inter" (body/data)
+   Signature element: the "pulse line" — an ECG-style waveform used as a
+   recurring motif in headers, dividers, and live vitals.
+   ============================================================ */
+
+const COLORS = {
+  ink: "#0B2545",
+  primary: "#1768AC",
+  teal: "#14B8A6",
+  slate: "#64748B",
+  bg: "#F4F7FA",
+  line: "#E3E9F0",
+  danger: "#E2574C",
+  amber: "#E8A33D",
+};
+
+const FONT_LINK = (
+  <style>{`
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
+    * { box-sizing: border-box; }
+    body, html { margin:0; padding:0; }
+    .font-display { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .font-body { font-family: 'Inter', sans-serif; }
+    ::selection { background: ${COLORS.teal}33; }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height:6px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: ${COLORS.line}; border-radius: 10px; }
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; transition: none !important; }
+    }
+    .focus-ring:focus-visible {
+      outline: 2px solid ${COLORS.primary};
+      outline-offset: 2px;
+    }
+  `}</style>
+);
+
+/* ---------- Signature pulse-line SVG (ECG motif) ---------- */
+function PulseLine({ color = COLORS.teal, width = 120, height = 28, animate = true, strokeWidth = 2 }) {
+  const id = useMemo(() => "pl" + Math.random().toString(36).slice(2), []);
+  return (
+    <svg width={width} height={height} viewBox="0 0 120 28" fill="none" aria-hidden="true">
+      <path
+        d="M0 14 H28 L34 4 L42 24 L48 14 H58 L63 8 L68 20 L73 14 H120"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        style={animate ? { strokeDasharray: 220, strokeDashoffset: 220, animation: `${id} 2.4s ease-in-out infinite` } : {}}
+      />
+      {animate && (
+        <style>{`@keyframes ${id} { 0% { stroke-dashoffset: 220; } 60% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -220; } }`}</style>
+      )}
+    </svg>
+  );
+}
+
+/* ---------- Shared primitives ---------- */
+function Card({ children, className = "", style = {}, padded = true }) {
+  return (
+    <div
+      className={`bg-white ${className}`}
+      style={{
+        borderRadius: 20,
+        border: `1px solid ${COLORS.line}`,
+        boxShadow: "0 1px 2px rgba(11,37,69,0.04), 0 8px 24px -12px rgba(11,37,69,0.08)",
+        padding: padded ? 20 : 0,
+        ...style,
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+function Pill({ children, tone = "neutral" }) {
+  const tones = {
+    neutral: { bg: "#EEF2F6", fg: COLORS.slate },
+    primary: { bg: "#E7F0F9", fg: COLORS.primary },
+    teal: { bg: "#E3FBF6", fg: "#0D8F7E" },
+    danger: { bg: "#FCEAE8", fg: COLORS.danger },
+    amber: { bg: "#FBF1E0", fg: "#A66A12" },
+  };
+  const t = tones[tone];
+  return (
+    <span
+      className="font-body"
+      style={{
+        background: t.bg, color: t.fg, fontSize: 12, fontWeight: 600,
+        padding: "4px 10px", borderRadius: 999, display: "inline-flex", alignItems: "center", gap: 6,
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
+function Button({ children, variant = "primary", className = "", icon: Icon, ...props }) {
+  const styles = {
+    primary: { background: COLORS.primary, color: "#fff", border: "none" },
+    teal: { background: COLORS.teal, color: "#fff", border: "none" },
+    ghost: { background: "transparent", color: COLORS.ink, border: `1px solid ${COLORS.line}` },
+    dark: { background: COLORS.ink, color: "#fff", border: "none" },
+  };
+  return (
+    <button
+      className={`focus-ring font-body ${className}`}
+      style={{
+        ...styles[variant], padding: "10px 18px", borderRadius: 12, fontSize: 14, fontWeight: 600,
+        display: "inline-flex", alignItems: "center", gap: 8, cursor: "pointer",
+        transition: "transform .12s ease, opacity .12s ease",
+      }}
+      onMouseDown={(e) => (e.currentTarget.style.transform = "scale(0.97)")}
+      onMouseUp={(e) => (e.currentTarget.style.transform = "scale(1)")}
+      {...props}
+    >
+      {Icon && <Icon size={16} />}
+      {children}
+    </button>
+  );
+}
+
+function StatCard({ icon: Icon, label, value, delta, deltaTone = "teal", accent }) {
+  const up = deltaTone === "teal";
+  return (
+    <Card className="flex-1 min-w-[200px]">
+      <div className="flex items-start justify-between">
+        <div
+          style={{
+            width: 40, height: 40, borderRadius: 12, display: "grid", placeItems: "center",
+            background: accent + "1A",
+          }}
+        >
+          <Icon size={20} color={accent} />
+        </div>
+        {delta && (
+          <span
+            className="font-body"
+            style={{
+              fontSize: 12, fontWeight: 700, display: "flex", alignItems: "center", gap: 2,
+              color: up ? "#0D8F7E" : COLORS.danger,
+            }}
+          >
+            {up ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
+            {delta}
+          </span>
+        )}
+      </div>
+      <div className="font-display" style={{ fontSize: 26, fontWeight: 800, color: COLORS.ink, marginTop: 14 }}>
+        {value}
+      </div>
+      <div className="font-body" style={{ fontSize: 13, color: COLORS.slate, marginTop: 2 }}>
+        {label}
+      </div>
+    </Card>
+  );
+}
+
+function SectionTitle({ eyebrow, title, sub, right }) {
+  return (
+    <div className="flex items-end justify-between flex-wrap gap-3" style={{ marginBottom: 18 }}>
+      <div>
+        {eyebrow && (
+          <div className="font-body" style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: COLORS.teal, textTransform: "uppercase" }}>
+            {eyebrow}
+          </div>
+        )}
+        <h2 className="font-display" style={{ fontSize: 22, fontWeight: 800, color: COLORS.ink, margin: "4px 0 0" }}>
+          {title}
+        </h2>
+        {sub && <p className="font-body" style={{ color: COLORS.slate, fontSize: 14, margin: "4px 0 0" }}>{sub}</p>}
+      </div>
+      {right}
+    </div>
+  );
+}
+
+/* ============================================================
+   1. LANDING PAGE
+   Layout: sticky translucent nav -> hero (pulse-line signature,
+   headline, CTA, live vitals mock) -> trust strip -> feature grid
+   (3 cards) -> workflow strip -> testimonial -> footer CTA.
+   ============================================================ */
+function Landing({ goto }) {
+  return (
+    <div className="font-body" style={{ background: COLORS.bg, minHeight: "100%" }}>
+      <nav className="flex items-center justify-between" style={{ padding: "20px 6%", position: "sticky", top: 0, background: "#F4F7FAEE", backdropFilter: "blur(8px)", zIndex: 20, borderBottom: `1px solid ${COLORS.line}` }}>
+        <div className="flex items-center gap-2">
+          <div style={{ width: 34, height: 34, borderRadius: 10, background: COLORS.ink, display: "grid", placeItems: "center" }}>
+            <Activity size={18} color={COLORS.teal} />
+          </div>
+          <span className="font-display" style={{ fontWeight: 800, color: COLORS.ink, fontSize: 17 }}>ATS Innovation</span>
+        </div>
+        <div className="hidden md:flex items-center gap-8" style={{ display: "flex" }}>
+          {["Platform", "Solutions", "Research", "Pricing"].map((l) => (
+            <a key={l} href="#" style={{ color: COLORS.slate, fontSize: 14, fontWeight: 500, textDecoration: "none" }}>{l}</a>
+          ))}
+        </div>
+        <div className="flex items-center gap-3">
+          <button onClick={() => goto("login")} className="focus-ring" style={{ background: "none", border: "none", color: COLORS.ink, fontWeight: 600, fontSize: 14, cursor: "pointer" }}>Sign in</button>
+          <Button onClick={() => goto("signup")}>Get started</Button>
+        </div>
+      </nav>
+
+      {/* Hero */}
+      <header style={{ padding: "72px 6% 60px", display: "grid", gridTemplateColumns: "1.1fr 0.9fr", gap: 48, alignItems: "center" }} className="hero-grid">
+        <div>
+          <Pill tone="teal"><Sparkles size={12} /> Clinical-grade AI monitoring</Pill>
+          <h1 className="font-display" style={{ fontSize: 48, lineHeight: 1.08, fontWeight: 800, color: COLORS.ink, margin: "18px 0 0" }}>
+            Patient care,<br />read at a glance.
+          </h1>
+          <p style={{ fontSize: 17, color: COLORS.slate, marginTop: 18, maxWidth: 460, lineHeight: 1.6 }}>
+            ATS Innovation unifies vitals, records, and care-team workflows into one
+            calm, real-time view — built for hospitals and teaching institutions that
+            can't afford a missed signal.
+          </p>
+          <div className="flex items-center gap-3" style={{ marginTop: 28 }}>
+            <Button onClick={() => goto("signup")} icon={ChevronRight}>Request a demo</Button>
+            <Button variant="ghost" onClick={() => goto("login")}>View dashboard</Button>
+          </div>
+          <div className="flex items-center gap-6" style={{ marginTop: 36 }}>
+            {[["38", "Partner hospitals"], ["99.98%", "Uptime SLA"], ["2.1M", "Vitals tracked / day"]].map(([n, l]) => (
+              <div key={l}>
+                <div className="font-display" style={{ fontWeight: 800, fontSize: 20, color: COLORS.ink }}>{n}</div>
+                <div style={{ fontSize: 12, color: COLORS.slate }}>{l}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <Card style={{ padding: 0, overflow: "hidden" }}>
+          <div style={{ background: COLORS.ink, padding: "18px 22px" }} className="flex items-center justify-between">
+            <span style={{ color: "#fff", fontWeight: 700, fontSize: 14 }}>Live patient vitals</span>
+            <Pill tone="teal"><span style={{ width: 6, height: 6, borderRadius: 99, background: COLORS.teal, display: "inline-block" }} /> Stable</Pill>
+          </div>
+          <div style={{ padding: 22 }}>
+            <PulseLine width={"100%"} height={70} color={COLORS.teal} />
+            <div className="grid grid-cols-3 gap-3" style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 12, marginTop: 12 }}>
+              {[
+                [Heart, "HR", "78 bpm", COLORS.danger],
+                [Wind, "SpO₂", "98%", COLORS.primary],
+                [Thermometer, "Temp", "36.7°C", COLORS.teal],
+              ].map(([Icon, l, v, c]) => (
+                <div key={l} style={{ background: COLORS.bg, borderRadius: 14, padding: 12, textAlign: "center" }}>
+                  <Icon size={16} color={c} style={{ margin: "0 auto" }} />
+                  <div className="font-display" style={{ fontWeight: 800, color: COLORS.ink, marginTop: 6 }}>{v}</div>
+                  <div style={{ fontSize: 11, color: COLORS.slate }}>{l}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </Card>
+      </header>
+
+      {/* Feature grid */}
+      <section style={{ padding: "20px 6% 80px" }}>
+        <SectionTitle eyebrow="Why ATS" title="One platform, every shift" sub="Built with clinicians, for the realities of a busy ward." />
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 20 }} className="feature-grid">
+          {[
+            [Stethoscope, "Real-time monitoring", "Continuous vitals from bedside devices, normalized into one early-warning score."],
+            [BrainCircuit, "Predictive analytics", "Risk models flag deterioration hours before it's clinically obvious."],
+            [ClipboardList, "Coordinated workflows", "Tasks, handoffs and notes stay attached to the patient, not the inbox."],
+          ].map(([Icon, t, d]) => (
+            <Card key={t}>
+              <div style={{ width: 44, height: 44, borderRadius: 12, background: "#E7F0F9", display: "grid", placeItems: "center" }}>
+                <Icon size={22} color={COLORS.primary} />
+              </div>
+              <h3 className="font-display" style={{ fontSize: 17, fontWeight: 700, color: COLORS.ink, margin: "16px 0 6px" }}>{t}</h3>
+              <p style={{ fontSize: 14, color: COLORS.slate, lineHeight: 1.6, margin: 0 }}>{d}</p>
+            </Card>
+          ))}
+        </div>
+      </section>
+
+      <footer style={{ background: COLORS.ink, padding: "48px 6%", color: "#fff" }} className="flex items-center justify-between">
+        <span className="font-display" style={{ fontWeight: 800 }}>ATS Innovation Project</span>
+        <span style={{ color: "#9FB3C8", fontSize: 13 }}>© 2026 · HIPAA & GDPR aligned</span>
+      </footer>
+    </div>
+  );
+}
+
+/* ============================================================
+   2. LOGIN / SIGN-UP
+   Layout: split screen — left brand/illustration panel with pulse
+   motif and reassurance copy, right form panel, centered, max 400px.
+   ============================================================ */
+function AuthShell({ children, goto, mode }) {
+  return (
+    <div className="font-body" style={{ minHeight: "100vh", display: "grid", gridTemplateColumns: "1fr 1fr", background: "#fff" }} >
+      <div style={{ background: COLORS.ink, padding: 48, display: "flex", flexDirection: "column", justifyContent: "space-between" }} className="auth-left">
+        <div className="flex items-center gap-2">
+          <Activity size={20} color={COLORS.teal} />
+          <span className="font-display" style={{ color: "#fff", fontWeight: 800 }}>ATS Innovation</span>
+        </div>
+        <div>
+          <PulseLine width={220} height={48} color={COLORS.teal} />
+          <h2 className="font-display" style={{ color: "#fff", fontSize: 30, fontWeight: 800, lineHeight: 1.2, marginTop: 18, maxWidth: 380 }}>
+            Secure access for credentialed care teams.
+          </h2>
+          <p style={{ color: "#9FB3C8", marginTop: 12, maxWidth: 360, lineHeight: 1.6 }}>
+            Single sign-on, role-based permissions, and full audit trails — so every
+            login is accountable and every patient record stays protected.
+          </p>
+        </div>
+        <div className="flex items-center gap-2" style={{ color: "#9FB3C8", fontSize: 13 }}>
+          <ShieldCheck size={16} /> HIPAA-aligned infrastructure
+        </div>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: 32 }}>
+        <div style={{ width: "100%", maxWidth: 380 }}>{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function Field({ label, icon: Icon, type = "text", placeholder }) {
+  return (
+    <label style={{ display: "block", marginBottom: 16 }}>
+      <span className="font-body" style={{ fontSize: 13, fontWeight: 600, color: COLORS.ink }}>{label}</span>
+      <div className="flex items-center" style={{ marginTop: 6, border: `1px solid ${COLORS.line}`, borderRadius: 12, padding: "10px 12px", gap: 8 }}>
+        <Icon size={16} color={COLORS.slate} />
+        <input
+          type={type}
+          placeholder={placeholder}
+          className="focus-ring font-body"
+          style={{ border: "none", outline: "none", flex: 1, fontSize: 14, color: COLORS.ink }}
+        />
+      </div>
+    </label>
+  );
+}
+
+function Login({ goto }) {
+  return (
+    <AuthShell goto={goto} mode="login">
+      <h1 className="font-display" style={{ fontSize: 26, fontWeight: 800, color: COLORS.ink }}>Welcome back</h1>
+      <p style={{ color: COLORS.slate, fontSize: 14, marginTop: 6, marginBottom: 28 }}>Sign in to your care team workspace.</p>
+      <Field label="Work email" icon={Mail} placeholder="you@hospital.org" />
+      <Field label="Password" icon={Lock} type="password" placeholder="••••••••" />
+      <div className="flex items-center justify-between" style={{ marginBottom: 22, fontSize: 13 }}>
+        <label className="flex items-center gap-2" style={{ color: COLORS.slate }}>
+          <input type="checkbox" /> Remember this device
+        </label>
+        <a href="#" style={{ color: COLORS.primary, fontWeight: 600, textDecoration: "none" }}>Forgot password?</a>
+      </div>
+      <Button onClick={() => goto("dashboard")} style={{ width: "100%", justifyContent: "center" }}>Sign in</Button>
+      <p style={{ textAlign: "center", fontSize: 13, color: COLORS.slate, marginTop: 20 }}>
+        New to ATS? <a onClick={() => goto("signup")} style={{ color: COLORS.primary, fontWeight: 600, cursor: "pointer" }}>Create an account</a>
+      </p>
+    </AuthShell>
+  );
+}
+
+function Signup({ goto }) {
+  return (
+    <AuthShell goto={goto} mode="signup">
+      <h1 className="font-display" style={{ fontSize: 26, fontWeight: 800, color: COLORS.ink }}>Create your workspace</h1>
+      <p style={{ color: COLORS.slate, fontSize: 14, marginTop: 6, marginBottom: 28 }}>Set up access for your department.</p>
+      <Field label="Full name" icon={UserCircle2} placeholder="Dr. Amara Osei" />
+      <Field label="Work email" icon={Mail} placeholder="you@hospital.org" />
+      <Field label="Password" icon={Lock} type="password" placeholder="Minimum 10 characters" />
+      <Button onClick={() => goto("dashboard")} style={{ width: "100%", justifyContent: "center" }}>Create account</Button>
+      <p style={{ textAlign: "center", fontSize: 13, color: COLORS.slate, marginTop: 20 }}>
+        Already have an account? <a onClick={() => goto("login")} style={{ color: COLORS.primary, fontWeight: 600, cursor: "pointer" }}>Sign in</a>
+      </p>
+    </AuthShell>
+  );
+}
+
+/* ============================================================
+   App Shell (sidebar + topbar) used by all authenticated pages
+   ============================================================ */
+const NAV = [
+  { key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { key: "monitoring", label: "Patient Monitoring", icon: Activity },
+  { key: "profile", label: "Patient Profile", icon: UserCircle2 },
+  { key: "workflow", label: "Workflow & Tasks", icon: ClipboardList },
+  { key: "analytics", label: "AI Analytics", icon: BrainCircuit },
+  { key: "settings", label: "Settings", icon: SettingsIcon },
+];
+
+function AppShell({ active, goto, children }) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  return (
+    <div className="font-body" style={{ display: "flex", minHeight: "100vh", background: COLORS.bg }}>
+      {/* Sidebar */}
+      <aside
+        className="scrollbar-thin"
+        style={{
+          width: 240, background: COLORS.ink, padding: "22px 14px", display: mobileOpen ? "block" : "none",
+          position: "fixed", top: 0, bottom: 0, left: 0, zIndex: 30, overflowY: "auto",
+        }}
+      >
+        <SidebarContent active={active} goto={(k) => { goto(k); setMobileOpen(false); }} close={() => setMobileOpen(false)} />
+      </aside>
+      <aside className="scrollbar-thin sidebar-desktop" style={{ width: 240, background: COLORS.ink, padding: "22px 14px", position: "sticky", top: 0, height: "100vh", overflowY: "auto" }}>
+        <SidebarContent active={active} goto={goto} />
+      </aside>
+
+      <div style={{ flex: 1, minWidth: 0 }}>
+        {/* Topbar */}
+        <header
+          className="flex items-center justify-between"
+          style={{ padding: "14px 24px", background: "#fff", borderBottom: `1px solid ${COLORS.line}`, position: "sticky", top: 0, zIndex: 10 }}
+        >
+          <div className="flex items-center gap-3">
+            <button className="focus-ring sidebar-toggle" onClick={() => setMobileOpen(true)} style={{ background: "none", border: "none", cursor: "pointer", display: "none" }}>
+              <Menu size={22} color={COLORS.ink} />
+            </button>
+            <div className="flex items-center" style={{ background: COLORS.bg, borderRadius: 10, padding: "8px 12px", gap: 8, minWidth: 240 }} >
+              <Search size={16} color={COLORS.slate} />
+              <input placeholder="Search patients, records, tasks…" className="focus-ring font-body" style={{ border: "none", background: "transparent", outline: "none", fontSize: 13, width: "100%" }} />
+            </div>
+          </div>
+          <div className="flex items-center gap-4">
+            <button className="focus-ring" style={{ position: "relative", background: "none", border: "none", cursor: "pointer" }}>
+              <Bell size={20} color={COLORS.ink} />
+              <span style={{ position: "absolute", top: -2, right: -2, width: 8, height: 8, borderRadius: 99, background: COLORS.danger }} />
+            </button>
+            <div className="flex items-center gap-2">
+              <div style={{ width: 34, height: 34, borderRadius: 99, background: "#E7F0F9", display: "grid", placeItems: "center", color: COLORS.primary, fontWeight: 700, fontFamily: "Plus Jakarta Sans" }}>AO</div>
+              <div className="hide-mobile">
+                <div style={{ fontSize: 13, fontWeight: 700, color: COLORS.ink }}>Dr. Amara Osei</div>
+                <div style={{ fontSize: 11, color: COLORS.slate }}>Cardiology · Attending</div>
+              </div>
+            </div>
+          </div>
+        </header>
+        <main style={{ padding: "24px", maxWidth: 1280, margin: "0 auto" }}>{children}</main>
+      </div>
+
+      <style>{`
+        @media (max-width: 900px) {
+          .sidebar-desktop { display: none !important; }
+          .sidebar-toggle { display: inline-flex !important; }
+          .hide-mobile { display: none; }
+          .hero-grid { grid-template-columns: 1fr !important; }
+          .feature-grid { grid-template-columns: 1fr !important; }
+          .auth-left { display: none !important; }
+        }
+      `}</style>
+    </div>
+  );
+}
+
+function SidebarContent({ active, goto, close }) {
+  return (
+    <div>
+      <div className="flex items-center justify-between" style={{ marginBottom: 26, padding: "0 8px" }}>
+        <div className="flex items-center gap-2">
+          <div style={{ width: 30, height: 30, borderRadius: 9, background: "#ffffff1A", display: "grid", placeItems: "center" }}>
+            <Activity size={16} color={COLORS.teal} />
+          </div>
+          <span className="font-display" style={{ color: "#fff", fontWeight: 800, fontSize: 15 }}>ATS Innovation</span>
+        </div>
+        {close && <button onClick={close} style={{ background: "none", border: "none", cursor: "pointer" }}><X size={18} color="#fff" /></button>}
+      </div>
+      <nav>
+        {NAV.map(({ key, label, icon: Icon }) => {
+          const isActive = active === key;
+          return (
+            <button
+              key={key}
+              onClick={() => goto(key)}
+              className="focus-ring"
+              style={{
+                width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "11px 12px", marginBottom: 4,
+                borderRadius: 10, border: "none", cursor: "pointer", textAlign: "left",
+                background: isActive ? COLORS.primary : "transparent",
+                color: isActive ? "#fff" : "#B9C8DA",
+                fontSize: 14, fontWeight: 600, transition: "background .15s ease",
+              }}
+            >
+              <Icon size={17} />
+              {label}
+            </button>
+          );
+        })}
+      </nav>
+      <div style={{ position: "absolute", bottom: 22, left: 14, right: 14 }}>
+        <button onClick={() => goto("landing")} className="focus-ring" style={{ display: "flex", alignItems: "center", gap: 10, color: "#B9C8DA", background: "none", border: "none", cursor: "pointer", fontSize: 14, fontWeight: 600, padding: "11px 12px" }}>
+          <LogOut size={17} /> Sign out
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================
+   3. DASHBOARD HOME
+   Layout: greeting header -> 4 stat cards -> 2-col (admissions
+   trend chart + department load) -> 2-col (critical alerts list +
+   today's schedule).
+   ============================================================ */
+const admissionsData = [
+  { d: "Mon", admissions: 32, discharges: 24 }, { d: "Tue", admissions: 28, discharges: 30 },
+  { d: "Wed", admissions: 41, discharges: 26 }, { d: "Thu", admissions: 36, discharges: 34 },
+  { d: "Fri", admissions: 44, discharges: 31 }, { d: "Sat", admissions: 22, discharges: 20 },
+  { d: "Sun", admissions: 19, discharges: 18 },
+];
+const deptLoad = [
+  { name: "Cardiology", value: 86 }, { name: "ICU", value: 94 },
+  { name: "Pediatrics", value: 61 }, { name: "Oncology", value: 73 },
+];
+
+function DashboardHome({ goto }) {
+  return (
+    <div>
+      <SectionTitle eyebrow="Overview" title="Good morning, Dr. Osei" sub="Tuesday, June 30 · Ward B census: 142 patients" right={<Button icon={Plus} onClick={() => goto("workflow")}>New task</Button>} />
+      <div className="flex gap-4 flex-wrap" style={{ marginBottom: 20 }}>
+        <StatCard icon={Users} label="Active patients" value="142" delta="+4.2%" deltaTone="teal" accent={COLORS.primary} />
+        <StatCard icon={Activity} label="Critical alerts" value="6" delta="-12%" deltaTone="teal" accent={COLORS.danger} />
+        <StatCard icon={ClipboardList} label="Open tasks" value="23" delta="+3" deltaTone="danger" accent={COLORS.amber} />
+        <StatCard icon={Heart} label="Avg. risk score" value="2.4 / 10" delta="-0.3" deltaTone="teal" accent={COLORS.teal} />
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1.6fr 1fr", gap: 20 }} className="responsive-2col">
+        <Card>
+          <SectionTitle title="Admissions vs. discharges" sub="Last 7 days" />
+          <ResponsiveContainer width="100%" height={220}>
+            <AreaChart data={admissionsData}>
+              <defs>
+                <linearGradient id="adm" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={COLORS.primary} stopOpacity={0.35} />
+                  <stop offset="100%" stopColor={COLORS.primary} stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid stroke={COLORS.line} vertical={false} />
+              <XAxis dataKey="d" tick={{ fontSize: 12, fill: COLORS.slate }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fontSize: 12, fill: COLORS.slate }} axisLine={false} tickLine={false} />
+              <Tooltip contentStyle={{ borderRadius: 12, border: `1px solid ${COLORS.line}` }} />
+              <Area type="monotone" dataKey="admissions" stroke={COLORS.primary} fill="url(#adm)" strokeWidth={2.5} name="Admissions" />
+              <Line type="monotone" dataKey="discharges" stroke={COLORS.teal} strokeWidth={2.5} dot={false} name="Discharges" />
+            </AreaChart>
+          </ResponsiveContainer>
+        </Card>
+
+        <Card>
+          <SectionTitle title="Department load" sub="% bed capacity" />
+          <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 6 }}>
+            {deptLoad.map((d) => (
+              <div key={d.name}>
+                <div className="flex items-center justify-between" style={{ fontSize: 13, marginBottom: 6 }}>
+                  <span style={{ color: COLORS.ink, fontWeight: 600 }}>{d.name}</span>
+                  <span style={{ color: COLORS.slate }}>{d.value}%</span>
+                </div>
+                <div style={{ height: 8, background: COLORS.bg, borderRadius: 99 }}>
+                  <div style={{ width: `${d.value}%`, height: "100%", borderRadius: 99, background: d.value > 85 ? COLORS.danger : COLORS.teal }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginTop: 20 }} className="responsive-2col">
+        <Card>
+          <SectionTitle title="Critical alerts" sub="Requiring attention now" right={<Pill tone="danger">6 active</Pill>} />
+          {[
+            ["Marcus Chen", "Room 214", "SpO₂ dropped to 89%", "2m ago"],
+            ["Elena Ruiz", "ICU-3", "Irregular heart rhythm detected", "8m ago"],
+            ["Sam Whitfield", "Room 108", "BP 168/102 — hypertensive", "21m ago"],
+          ].map(([name, room, msg, time]) => (
+            <div key={name} className="flex items-start gap-3" style={{ padding: "12px 0", borderTop: `1px solid ${COLORS.line}` }}>
+              <div style={{ width: 36, height: 36, borderRadius: 10, background: "#FCEAE8", display: "grid", placeItems: "center", flexShrink: 0 }}>
+                <AlertTriangle size={17} color={COLORS.danger} />
+              </div>
+              <div style={{ flex: 1 }}>
+                <div className="flex items-center justify-between">
+                  <span style={{ fontWeight: 700, fontSize: 14, color: COLORS.ink }}>{name} · {room}</span>
+                  <span style={{ fontSize: 12, color: COLORS.slate }}>{time}</span>
+                </div>
+                <p style={{ margin: "2px 0 0", fontSize: 13, color: COLORS.slate }}>{msg}</p>
+              </div>
+            </div>
+          ))}
+        </Card>
+
+        <Card>
+          <SectionTitle title="Today's schedule" sub="6 appointments remaining" />
+          {[
+            ["09:30", "Rounds — Ward B", "In progress"],
+            ["11:00", "Care review — E. Ruiz", "Upcoming"],
+            ["13:15", "Tumor board — Oncology", "Upcoming"],
+            ["15:00", "Resident teaching session", "Upcoming"],
+          ].map(([t, l, s]) => (
+            <div key={l} className="flex items-center gap-3" style={{ padding: "12px 0", borderTop: `1px solid ${COLORS.line}` }}>
+              <div className="font-display" style={{ fontSize: 13, fontWeight: 700, color: COLORS.ink, width: 56 }}>{t}</div>
+              <div style={{ flex: 1, fontSize: 14, color: COLORS.ink }}>{l}</div>
+              <Pill tone={s === "In progress" ? "teal" : "neutral"}>{s}</Pill>
+            </div>
+          ))}
+        </Card>
+      </div>
+
+      <style>{`@media (max-width: 900px) { .responsive-2col { grid-template-columns: 1fr !important; } }`}</style>
+    </div>
+  );
+}
+
+/* ============================================================
+   4. PATIENT MONITORING DASHBOARD
+   Layout: filter bar -> patient queue (left, scrollable list of
+   cards with mini waveform + status) -> selected patient live
+   vitals panel (right, large charts + threshold readouts).
+   ============================================================ */
+const patients = [
+  { name: "Marcus Chen", room: "214", risk: "critical", hr: 112, spo2: 89, bp: "148/96" },
+  { name: "Elena Ruiz", room: "ICU-3", risk: "critical", hr: 98, spo2: 93, bp: "160/100" },
+  { name: "Sam Whitfield", room: "108", risk: "warning", hr: 88, spo2: 95, bp: "168/102" },
+  { name: "Priya Nair", room: "221", risk: "stable", hr: 72, spo2: 98, bp: "118/76" },
+  { name: "Jonah Park", room: "117", risk: "stable", hr: 68, spo2: 99, bp: "112/74" },
+];
+const hrTrend = Array.from({ length: 20 }, (_, i) => ({ t: i, hr: 78 + Math.round(Math.sin(i / 2) * 10 + (i % 5 === 0 ? 6 : 0)) }));
+
+function Monitoring() {
+  const [selected, setSelected] = useState(patients[0]);
+  const riskTone = { critical: "danger", warning: "amber", stable: "teal" };
+  return (
+    <div>
+      <SectionTitle eyebrow="Live" title="Patient Monitoring" sub="Real-time vitals across Ward B & ICU" right={
+        <div className="flex gap-2">
+          <Button variant="ghost" icon={Filter}>Filter</Button>
+          <Button variant="teal" icon={Activity}>Live</Button>
+        </div>
+      } />
+      <div style={{ display: "grid", gridTemplateColumns: "340px 1fr", gap: 20 }} className="monitor-grid">
+        <Card padded={false} style={{ maxHeight: 640, overflowY: "auto" }} className="scrollbar-thin">
+          {patients.map((p) => (
+            <button
+              key={p.name}
+              onClick={() => setSelected(p)}
+              className="focus-ring"
+              style={{
+                width: "100%", textAlign: "left", border: "none", borderBottom: `1px solid ${COLORS.line}`,
+                background: selected.name === p.name ? "#F0F6FB" : "#fff", padding: 16, cursor: "pointer",
+              }}
+            >
+              <div className="flex items-center justify-between">
+                <span style={{ fontWeight: 700, fontSize: 14, color: COLORS.ink }}>{p.name}</span>
+                <Pill tone={riskTone[p.risk]}>{p.risk}</Pill>
+              </div>
+              <div style={{ fontSize: 12, color: COLORS.slate, margin: "4px 0 10px" }}>Room {p.room}</div>
+              <div className="flex items-center gap-4" style={{ fontSize: 12, color: COLORS.slate }}>
+                <span className="flex items-center gap-1"><Heart size={12} color={COLORS.danger} /> {p.hr} bpm</span>
+                <span className="flex items-center gap-1"><Wind size={12} color={COLORS.primary} /> {p.spo2}%</span>
+                <span className="flex items-center gap-1"><Gauge size={12} color={COLORS.teal} /> {p.bp}</span>
+              </div>
+            </button>
+          ))}
+        </Card>
+
+        <div>
+          <Card style={{ marginBottom: 20 }}>
+            <div className="flex items-center justify-between flex-wrap gap-3">
+              <div>
+                <h3 className="font-display" style={{ fontSize: 18, fontWeight: 800, color: COLORS.ink, margin: 0 }}>{selected.name}</h3>
+                <span style={{ fontSize: 13, color: COLORS.slate }}>Room {selected.room} · Updated 6s ago</span>
+              </div>
+              <Pill tone={riskTone[selected.risk]}>{selected.risk === "critical" ? "Critical — review now" : selected.risk === "warning" ? "Monitor closely" : "Stable"}</Pill>
+            </div>
+            <div className="grid" style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 12, marginTop: 18 }}>
+              {[
+                [Heart, "Heart rate", `${selected.hr} bpm`, COLORS.danger],
+                [Wind, "SpO₂", `${selected.spo2}%`, COLORS.primary],
+                [Gauge, "Blood pressure", selected.bp, COLORS.teal],
+                [Thermometer, "Temp", "37.1°C", COLORS.amber],
+              ].map(([Icon, l, v, c]) => (
+                <div key={l} style={{ background: COLORS.bg, borderRadius: 14, padding: 14 }}>
+                  <Icon size={16} color={c} />
+                  <div className="font-display" style={{ fontWeight: 800, fontSize: 18, color: COLORS.ink, marginTop: 8 }}>{v}</div>
+                  <div style={{ fontSize: 12, color: COLORS.slate }}>{l}</div>
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          <Card>
+            <SectionTitle title="Heart rate trend" sub="Last 20 minutes" />
+            <ResponsiveContainer width="100%" height={220}>
+              <LineChart data={hrTrend}>
+                <CartesianGrid stroke={COLORS.line} vertical={false} />
+                <XAxis dataKey="t" hide />
+                <YAxis tick={{ fontSize: 12, fill: COLORS.slate }} axisLine={false} tickLine={false} domain={[50, 130]} />
+                <Tooltip contentStyle={{ borderRadius: 12, border: `1px solid ${COLORS.line}` }} />
+                <Line type="monotone" dataKey="hr" stroke={COLORS.danger} strokeWidth={2.5} dot={false} />
+              </LineChart>
+            </ResponsiveContainer>
+          </Card>
+        </div>
+      </div>
+      <style>{`@media (max-width: 900px) { .monitor-grid { grid-template-columns: 1fr !important; } }`}</style>
+    </div>
+  );
+}
+
+/* ============================================================
+   5. PATIENT PROFILE PAGE
+   Layout: identity header card -> tab strip (Overview, History,
+   Medications, Labs, Notes) -> 2-col body: vitals/history charts
+   left, care team + medications + documents right.
+   ============================================================ */
+function PatientProfile() {
+  const [tab, setTab] = useState("Overview");
+  const tabs = ["Overview", "History", "Medications", "Labs", "Notes"];
+  return (
+    <div>
+      <Card style={{ marginBottom: 20 }}>
+        <div className="flex items-start justify-between flex-wrap gap-4">
+          <div className="flex items-center gap-4">
+            <div style={{ width: 64, height: 64, borderRadius: 16, background: "#E7F0F9", display: "grid", placeItems: "center" }}>
+              <UserCircle2 size={34} color={COLORS.primary} />
+            </div>
+            <div>
+              <h2 className="font-display" style={{ fontSize: 21, fontWeight: 800, color: COLORS.ink, margin: 0 }}>Elena Ruiz</h2>
+              <div className="flex items-center gap-3 flex-wrap" style={{ fontSize: 13, color: COLORS.slate, marginTop: 4 }}>
+                <span>MRN #00481923</span><span>·</span><span>Age 58</span><span>·</span><span>Female</span><span>·</span><span>ICU-3</span>
+              </div>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <Pill tone="danger"><AlertTriangle size={12} /> Critical</Pill>
+            <Button variant="ghost" icon={FileText}>Export record</Button>
+          </div>
+        </div>
+        <div className="flex gap-6 flex-wrap" style={{ marginTop: 18, paddingTop: 16, borderTop: `1px solid ${COLORS.line}` }}>
+          {[[Phone, "+1 (555) 014-2231"], [MapPin, "412 Magnolia St, Austin TX"], [Calendar, "Admitted Jun 24, 2026"]].map(([Icon, t]) => (
+            <span key={t} className="flex items-center gap-2" style={{ fontSize: 13, color: COLORS.slate }}><Icon size={15} /> {t}</span>
+          ))}
+        </div>
+      </Card>
+
+      <div className="flex gap-2" style={{ marginBottom: 18, borderBottom: `1px solid ${COLORS.line}` }}>
+        {tabs.map((t) => (
+          <button key={t} onClick={() => setTab(t)} className="focus-ring font-body" style={{
+            background: "none", border: "none", cursor: "pointer", padding: "10px 4px", marginRight: 22, fontSize: 14, fontWeight: 600,
+            color: tab === t ? COLORS.primary : COLORS.slate, borderBottom: tab === t ? `2px solid ${COLORS.primary}` : "2px solid transparent",
+          }}>{t}</button>
+        ))}
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1.6fr 1fr", gap: 20 }} className="responsive-2col">
+        <Card>
+          <SectionTitle title="Vitals — last 24 hours" sub="Heart rate & SpO₂" />
+          <ResponsiveContainer width="100%" height={240}>
+            <LineChart data={hrTrend.map((d, i) => ({ ...d, spo2: 90 + (i % 6) }))}>
+              <CartesianGrid stroke={COLORS.line} vertical={false} />
+              <XAxis dataKey="t" tick={{ fontSize: 11, fill: COLORS.slate }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fontSize: 11, fill: COLORS.slate }} axisLine={false} tickLine={false} />
+              <Tooltip contentStyle={{ borderRadius: 12, border: `1px solid ${COLORS.line}` }} />
+              <Legend />
+              <Line type="monotone" dataKey="hr" name="Heart rate" stroke={COLORS.danger} strokeWidth={2} dot={false} />
+              <Line type="monotone" dataKey="spo2" name="SpO₂" stroke={COLORS.primary} strokeWidth={2} dot={false} />
+            </LineChart>
+          </ResponsiveContainer>
+        </Card>
+
+        <Card>
+          <SectionTitle title="Care team" />
+          {[["Dr. Amara Osei", "Attending — Cardiology"], ["Dr. Leo Fischer", "Intensivist"], ["Nurse Tia Brooks", "Primary nurse"]].map(([n, r]) => (
+            <div key={n} className="flex items-center gap-3" style={{ padding: "10px 0", borderTop: `1px solid ${COLORS.line}` }}>
+              <div style={{ width: 32, height: 32, borderRadius: 99, background: "#E3FBF6", display: "grid", placeItems: "center", color: "#0D8F7E", fontWeight: 700, fontSize: 12 }}>{n.split(" ").map((x) => x[0]).join("").slice(0,2)}</div>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: COLORS.ink }}>{n}</div>
+                <div style={{ fontSize: 12, color: COLORS.slate }}>{r}</div>
+              </div>
+            </div>
+          ))}
+        </Card>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginTop: 20 }} className="responsive-2col">
+        <Card>
+          <SectionTitle title="Active medications" />
+          {[["Metoprolol", "50mg · twice daily"], ["Atorvastatin", "20mg · nightly"], ["Furosemide", "40mg · morning"]].map(([m, d]) => (
+            <div key={m} className="flex items-center justify-between" style={{ padding: "10px 0", borderTop: `1px solid ${COLORS.line}` }}>
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 600, color: COLORS.ink }}>{m}</div>
+                <div style={{ fontSize: 12, color: COLORS.slate }}>{d}</div>
+              </div>
+              <CheckCircle2 size={18} color={COLORS.teal} />
+            </div>
+          ))}
+        </Card>
+        <Card>
+          <SectionTitle title="Recent documents" />
+          {[["ECG Report — Jun 29", FileText], ["Discharge summary (draft)", FileText], ["Lab panel — CBC", FileText]].map(([d, Icon]) => (
+            <div key={d} className="flex items-center gap-3" style={{ padding: "10px 0", borderTop: `1px solid ${COLORS.line}` }}>
+              <Icon size={16} color={COLORS.primary} />
+              <span style={{ fontSize: 14, color: COLORS.ink }}>{d}</span>
+            </div>
+          ))}
+        </Card>
+      </div>
+      <style>{`@media (max-width: 900px) { .responsive-2col { grid-template-columns: 1fr !important; } }`}</style>
+    </div>
+  );
+}
+
+/* ============================================================
+   6. WORKFLOW & TASK MANAGEMENT
+   Layout: header + new task -> kanban board (To do / In progress /
+   Done) with draggable-style cards (visual only), priority pills,
+   assignee avatars.
+   ============================================================ */
+const board = {
+  "To do": [
+    { t: "Review overnight labs — Ward B", p: "High", who: "AO" },
+    { t: "Update care plan — E. Ruiz", p: "Critical", who: "LF" },
+    { t: "Order follow-up imaging — Rm 214", p: "Medium", who: "TB" },
+  ],
+  "In progress": [
+    { t: "Discharge paperwork — Rm 108", p: "Medium", who: "AO" },
+    { t: "Medication reconciliation", p: "High", who: "TB" },
+  ],
+  "Done": [
+    { t: "Morning rounds — Ward B", p: "High", who: "AO" },
+    { t: "Shift handoff notes", p: "Low", who: "LF" },
+  ],
+};
+function WorkflowPage() {
+  const tone = { Critical: "danger", High: "amber", Medium: "primary", Low: "neutral" };
+  return (
+    <div>
+      <SectionTitle eyebrow="Coordination" title="Workflow & Task Management" sub="Ward B · 5 team members" right={<Button icon={Plus}>New task</Button>} />
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 20 }} className="kanban">
+        {Object.entries(board).map(([col, items]) => (
+          <div key={col}>
+            <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
+              <span className="font-display" style={{ fontWeight: 700, color: COLORS.ink, fontSize: 14 }}>{col}</span>
+              <Pill>{items.length}</Pill>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {items.map((it) => (
+                <Card key={it.t} style={{ cursor: "grab" }}>
+                  <div className="flex items-start justify-between">
+                    <Pill tone={tone[it.p]}>{it.p}</Pill>
+                    <MoreVertical size={16} color={COLORS.slate} />
+                  </div>
+                  <p style={{ fontSize: 14, color: COLORS.ink, fontWeight: 600, margin: "12px 0 14px" }}>{it.t}</p>
+                  <div className="flex items-center justify-between">
+                    <div style={{ width: 26, height: 26, borderRadius: 99, background: "#E7F0F9", display: "grid", placeItems: "center", fontSize: 11, fontWeight: 700, color: COLORS.primary }}>{it.who}</div>
+                    {col === "Done" ? <CheckCircle2 size={18} color={COLORS.teal} /> : <Circle size={18} color={COLORS.line} />}
+                  </div>
+                </Card>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      <style>{`@media (max-width: 900px) { .kanban { grid-template-columns: 1fr !important; } }`}</style>
+    </div>
+  );
+}
+
+/* ============================================================
+   7. AI ANALYTICS DASHBOARD
+   Layout: model status header -> stat row -> 2-col (risk
+   distribution pie + readmission forecast bar) -> AI insight
+   feed list.
+   ============================================================ */
+const riskDist = [
+  { name: "Low", value: 68, color: COLORS.teal },
+  { name: "Medium", value: 24, color: COLORS.amber },
+  { name: "High", value: 8, color: COLORS.danger },
+];
+const forecast = [
+  { m: "Jan", rate: 11 }, { m: "Feb", rate: 9 }, { m: "Mar", rate: 13 }, { m: "Apr", rate: 8 },
+  { m: "May", rate: 7 }, { m: "Jun", rate: 6 },
+];
+function AIAnalytics() {
+  return (
+    <div>
+      <SectionTitle eyebrow="AI Insights" title="Predictive Analytics" sub="Model v3.2 · last trained Jun 22, 2026" right={<Pill tone="teal"><Sparkles size={12} /> 96.4% accuracy</Pill>} />
+      <div className="flex gap-4 flex-wrap" style={{ marginBottom: 20 }}>
+        <StatCard icon={TrendingDown} label="30-day readmission rate" value="6.1%" delta="-2.3%" deltaTone="teal" accent={COLORS.teal} />
+        <StatCard icon={BrainCircuit} label="Patients flagged this week" value="17" delta="+3" deltaTone="danger" accent={COLORS.primary} />
+        <StatCard icon={TrendingUp} label="Early-warning accuracy" value="96.4%" delta="+0.8%" deltaTone="teal" accent={COLORS.amber} />
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1.4fr", gap: 20 }} className="responsive-2col">
+        <Card>
+          <SectionTitle title="Patient risk distribution" />
+          <ResponsiveContainer width="100%" height={220}>
+            <PieChart>
+              <Pie data={riskDist} dataKey="value" nameKey="name" innerRadius={55} outerRadius={85} paddingAngle={3}>
+                {riskDist.map((d) => <Cell key={d.name} fill={d.color} />)}
+              </Pie>
+              <Tooltip contentStyle={{ borderRadius: 12, border: `1px solid ${COLORS.line}` }} />
+              <Legend />
+            </PieChart>
+          </ResponsiveContainer>
+        </Card>
+        <Card>
+          <SectionTitle title="Readmission rate forecast" sub="Modeled vs. historical" />
+          <ResponsiveContainer width="100%" height={220}>
+            <BarChart data={forecast}>
+              <CartesianGrid stroke={COLORS.line} vertical={false} />
+              <XAxis dataKey="m" tick={{ fontSize: 12, fill: COLORS.slate }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fontSize: 12, fill: COLORS.slate }} axisLine={false} tickLine={false} />
+              <Tooltip contentStyle={{ borderRadius: 12, border: `1px solid ${COLORS.line}` }} />
+              <Bar dataKey="rate" radius={[8, 8, 0, 0]} fill={COLORS.primary} />
+            </BarChart>
+          </ResponsiveContainer>
+        </Card>
+      </div>
+
+      <Card style={{ marginTop: 20 }}>
+        <SectionTitle title="AI insight feed" sub="Generated from real-time vitals & history" />
+        {[
+          ["Elena Ruiz", "82% risk of cardiac event in next 6h — recommend continuous ECG", "danger"],
+          ["Marcus Chen", "Sepsis risk score rising — flagged for early antibiotic review", "amber"],
+          ["Ward B cohort", "3 patients show early deterioration pattern matching prior readmits", "primary"],
+        ].map(([who, msg, tone]) => (
+          <div key={who} className="flex items-start gap-3" style={{ padding: "14px 0", borderTop: `1px solid ${COLORS.line}` }}>
+            <div style={{ width: 36, height: 36, borderRadius: 10, background: "#E7F0F9", display: "grid", placeItems: "center", flexShrink: 0 }}>
+              <BrainCircuit size={17} color={COLORS.primary} />
+            </div>
+            <div style={{ flex: 1 }}>
+              <span style={{ fontWeight: 700, fontSize: 14, color: COLORS.ink }}>{who}</span>
+              <p style={{ margin: "2px 0 0", fontSize: 13, color: COLORS.slate }}>{msg}</p>
+            </div>
+            <Pill tone={tone}>Review</Pill>
+          </div>
+        ))}
+      </Card>
+      <style>{`@media (max-width: 900px) { .responsive-2col { grid-template-columns: 1fr !important; } }`}</style>
+    </div>
+  );
+}
+
+/* ============================================================
+   8. SETTINGS PAGE
+   Layout: left vertical settings nav -> right content panel
+   (Profile form, notification toggles, security).
+   ============================================================ */
+function Toggle({ defaultOn = false, label, sub }) {
+  const [on, setOn] = useState(defaultOn);
+  return (
+    <div className="flex items-center justify-between" style={{ padding: "14px 0", borderTop: `1px solid ${COLORS.line}` }}>
+      <div>
+        <div style={{ fontSize: 14, fontWeight: 600, color: COLORS.ink }}>{label}</div>
+        {sub && <div style={{ fontSize: 12, color: COLORS.slate }}>{sub}</div>}
+      </div>
+      <button onClick={() => setOn(!on)} className="focus-ring" style={{ width: 42, height: 24, borderRadius: 99, border: "none", cursor: "pointer", background: on ? COLORS.teal : COLORS.line, position: "relative", transition: "background .15s" }}>
+        <span style={{ position: "absolute", top: 3, left: on ? 21 : 3, width: 18, height: 18, borderRadius: 99, background: "#fff", transition: "left .15s" }} />
+      </button>
+    </div>
+  );
+}
+
+function SettingsPage() {
+  const [section, setSection] = useState("Profile");
+  const sections = [["Profile", UserCircle2], ["Notifications", Bell], ["Security", ShieldCheck], ["Preferences", SettingsIcon]];
+  return (
+    <div>
+      <SectionTitle eyebrow="Account" title="Settings" sub="Manage your profile, alerts and security" />
+      <div style={{ display: "grid", gridTemplateColumns: "220px 1fr", gap: 20 }} className="responsive-2col">
+        <Card padded={false}>
+          {sections.map(([s, Icon]) => (
+            <button key={s} onClick={() => setSection(s)} className="focus-ring" style={{
+              width: "100%", display: "flex", alignItems: "center", gap: 10, padding: 14, border: "none", cursor: "pointer", textAlign: "left",
+              background: section === s ? "#F0F6FB" : "transparent", color: section === s ? COLORS.primary : COLORS.ink, fontWeight: 600, fontSize: 14,
+              borderBottom: `1px solid ${COLORS.line}`,
+            }}>
+              <Icon size={16} /> {s}
+            </button>
+          ))}
+        </Card>
+
+        <Card>
+          {section === "Profile" && (
+            <div>
+              <SectionTitle title="Profile information" />
+              <div className="flex items-center gap-4" style={{ marginBottom: 20 }}>
+                <div style={{ width: 64, height: 64, borderRadius: 16, background: "#E7F0F9", display: "grid", placeItems: "center", color: COLORS.primary, fontWeight: 800, fontFamily: "Plus Jakarta Sans" }}>AO</div>
+                <Button variant="ghost">Change photo</Button>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }} className="responsive-2col">
+                <Field label="Full name" icon={UserCircle2} placeholder="Dr. Amara Osei" />
+                <Field label="Email" icon={Mail} placeholder="amara.osei@hospital.org" />
+                <Field label="Phone" icon={Phone} placeholder="+1 (555) 014-2231" />
+                <Field label="Department" icon={Stethoscope} placeholder="Cardiology" />
+              </div>
+              <Button>Save changes</Button>
+            </div>
+          )}
+          {section === "Notifications" && (
+            <div>
+              <SectionTitle title="Notification preferences" />
+              <Toggle defaultOn label="Critical patient alerts" sub="Immediate push for high-risk vitals" />
+              <Toggle defaultOn label="Task assignments" sub="When a task is assigned to you" />
+              <Toggle label="Weekly summary email" sub="Department performance digest" />
+              <Toggle label="AI insight digest" sub="Daily roundup of flagged patients" />
+            </div>
+          )}
+          {section === "Security" && (
+            <div>
+              <SectionTitle title="Security" />
+              <Toggle defaultOn label="Two-factor authentication" sub="Required for clinical record access" />
+              <Toggle defaultOn label="Session timeout after 15 minutes" />
+              <div style={{ marginTop: 16 }}>
+                <Field label="New password" icon={Lock} type="password" placeholder="Minimum 10 characters" />
+                <Button variant="dark">Update password</Button>
+              </div>
+            </div>
+          )}
+          {section === "Preferences" && (
+            <div>
+              <SectionTitle title="Display preferences" />
+              <Toggle defaultOn label="Compact data tables" />
+              <Toggle label="High-contrast mode" sub="Improves visibility in bright clinical lighting" />
+              <Toggle defaultOn label="Reduce motion" sub="Disables non-essential animation" />
+            </div>
+          )}
+        </Card>
+      </div>
+      <style>{`@media (max-width: 900px) { .responsive-2col { grid-template-columns: 1fr !important; } }`}</style>
+    </div>
+  );
+}
+
+/* ============================================================
+   ROOT APP — view router
+   ============================================================ */
+export default function App() {
+  const [view, setView] = useState("landing");
+
+  if (view === "landing") return <>{FONT_LINK}<Landing goto={setView} /></>;
+  if (view === "login") return <>{FONT_LINK}<Login goto={setView} /></>;
+  if (view === "signup") return <>{FONT_LINK}<Signup goto={setView} /></>;
+
+  const pageMap = {
+    dashboard: <DashboardHome goto={setView} />,
+    monitoring: <Monitoring />,
+    profile: <PatientProfile />,
+    workflow: <WorkflowPage />,
+    analytics: <AIAnalytics />,
+    settings: <SettingsPage />,
+  };
+
+  return (
+    <>
+      {FONT_LINK}
+      <AppShell active={view} goto={setView}>
+        {pageMap[view] || <DashboardHome goto={setView} />}
+      </AppShell>
+    </>
+  );
+}
